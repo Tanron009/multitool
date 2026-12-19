@@ -1,0 +1,11 @@
+// Copy this file to Config.local.xcconfig and fill it in.
+
+// Host of your deployed Cloudflare Worker (no https:// prefix), e.g. recipe-share.yourname.workers.dev
+BACKEND_HOST = recipe-share.yourname.workers.dev
+
+// Same value you stored with `npx wrangler secret put APP_TOKEN`. Letters and digits only,
+// e.g. the output of: openssl rand -hex 24
+APP_TOKEN = replace_me_with_a_long_random_string
+
+// Your bundle id. The share extension automatically becomes this plus ".share".
+APP_BUNDLE_ID = com.yourname.recipeshare

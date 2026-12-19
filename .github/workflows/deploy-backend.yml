@@ -1,0 +1,109 @@
+name: Deploy backend
+# Deploys backend/ to YOUR Cloudflare account, so nobody has to run wrangler on a computer.
+# Repository secrets: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (always),
+# APP_TOKEN (first run: becomes the Worker's token; the same value goes into the app's Settings),
+# KV_NAMESPACE_ID (optional, only if your account has more than one KV namespace).
+# Run it once with "first_time" ticked, and without it for every update after that.
+on:
+  workflow_dispatch:
+    inputs:
+      first_time:
+        description: "First time: create the Worker, its storage and its token"
+        type: boolean
+        default: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      KV_NAMESPACE_ID: ${{ secrets.KV_NAMESPACE_ID }}
+      FIRST_TIME: ${{ inputs.first_time }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check the first-run settings
+        if: ${{ inputs.first_time }}
+        env:
+          APP_TOKEN: ${{ secrets.APP_TOKEN }}
+        run: |
+          if [ -z "$APP_TOKEN" ]; then echo "::error::Add a repository secret called APP_TOKEN first (any long random string), then run this again."; exit 1; fi
+
+      - name: Run the backend tests first
+        working-directory: backend
+        run: npm test
+
+      - name: Check the Cloudflare login and the worker name
+        run: |
+          set -euo pipefail
+          NAME=$(sed -n 's/^name *= *"\(.*\)"/\1/p' backend/wrangler.toml | head -1)
+          RESP=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts")
+          if [ "$(echo "$RESP" | jq -r '.success')" != "true" ]; then
+            echo "::error::Cloudflare did not accept the token or account id. Answer: $(echo "$RESP" | jq -c '.errors')"
+            exit 1
+          fi
+          echo "Workers on this account: $(echo "$RESP" | jq -r '[.result[].id] | join(", ")')"
+          if echo "$RESP" | jq -e --arg n "$NAME" '.result[] | select(.id == $n)' >/dev/null; then
+            echo "Found the existing worker '$NAME'."
+          elif [ "$FIRST_TIME" = "true" ]; then
+            echo "No worker called '$NAME' yet. Creating it."
+          else
+            echo "::error::There is no worker called '$NAME' on this account. If this is your first deploy, run the workflow again with 'first_time' ticked. Otherwise this would create a second, empty worker that the app does not use, so stopping."
+            exit 1
+          fi
+
+      - name: Point wrangler.toml at the existing KV namespace (never create a new one)
+        run: |
+          set -euo pipefail
+          ID="${KV_NAMESPACE_ID:-}"
+          if [ -z "$ID" ]; then
+            RESP=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces?per_page=100")
+            if [ "$(echo "$RESP" | jq -r '.success')" != "true" ]; then
+              echo "::error::Could not list KV namespaces (the token may lack KV permission). Add a KV_NAMESPACE_ID secret instead. Answer: $(echo "$RESP" | jq -c '.errors')"
+              exit 1
+            fi
+            COUNT=$(echo "$RESP" | jq '.result | length')
+            if [ "$COUNT" = "0" ] && [ "$FIRST_TIME" = "true" ]; then
+              CREATED=$(curl -sS -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
+                --data '{"title":"multitool-recipes"}' "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces")
+              if [ "$(echo "$CREATED" | jq -r '.success')" != "true" ]; then
+                echo "::error::Could not create the storage (the token needs the 'Workers KV Storage: Edit' permission). Answer: $(echo "$CREATED" | jq -c '.errors')"
+                exit 1
+              fi
+              ID=$(echo "$CREATED" | jq -r '.result.id')
+              echo "Created storage 'multitool-recipes'."
+            elif [ "$COUNT" != "1" ]; then
+              echo "::error::Found $COUNT KV namespaces, expected exactly 1. Add a KV_NAMESPACE_ID secret with the right one:"
+              echo "$RESP" | jq -r '.result[] | "  \(.title)  \(.id)"'
+              exit 1
+            else
+              ID=$(echo "$RESP" | jq -r '.result[0].id')
+              echo "Using the only KV namespace on the account: $(echo "$RESP" | jq -r '.result[0].title')"
+            fi
+          fi
+          sed -i "s/REPLACE_WITH_KV_NAMESPACE_ID/$ID/" backend/wrangler.toml
+          if grep -q REPLACE_WITH backend/wrangler.toml; then echo "::error::The KV placeholder is still in wrangler.toml"; exit 1; fi
+
+      - name: Deploy
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: backend
+
+      # Only on the first run. Later deploys never touch the token, so the app keeps working.
+      - name: Set the Worker's token (first time only)
+        if: ${{ inputs.first_time }}
+        working-directory: backend
+        env:
+          APP_TOKEN: ${{ secrets.APP_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$APP_TOKEN" ]; then echo "::error::Add a repository secret called APP_TOKEN first (any long random string)."; exit 1; fi
+          npm install --no-audit --no-fund
+          printf '%s' "$APP_TOKEN" | npx wrangler secret put APP_TOKEN

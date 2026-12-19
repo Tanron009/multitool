@@ -1,0 +1,137 @@
+name: RecipeShare
+
+options:
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+
+# Backend host, token and bundle id live in Config.xcconfig.
+configFiles:
+  Debug: Config.xcconfig
+  Release: Config.xcconfig
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+
+packages:
+  SwiftASN1:
+    url: https://github.com/apple/swift-asn1.git
+    exactVersion: 1.6.0
+
+targets:
+  RecipeShare:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Shared
+      # Torrent engine bridge. TorrentCore.cpp and libtorrent are NOT compiled here: scripts/build-torrent-lib.sh builds
+      # them into Vendor/torrent/lib/libtorrent_all.a, which is linked below.
+      - path: Torrent
+        includes:
+          - TorrentBridge.h
+          - TorrentBridge.mm
+          - TorrentCore.hpp
+          - RecipeShare-Bridging-Header.h
+      # App Importer helpers (unzip, Mach-O check, entitlements). Plain C++, tested on a computer: AppImporter/tests/run.sh
+      - path: AppImporter
+        includes:
+          - RSAppTools.h
+          - RSAppTools.cpp
+      # Signing code from LiveContainer (AGPL-3.0, see Launcher/NOTICE.md). test/ is built separately by build-ipa.sh.
+      - path: Launcher
+        excludes:
+          - "test/**"
+          - "*.md"
+          - "*.txt"
+          - "**/LICENSE"
+          - "**/*.md"
+    dependencies:
+      - target: ShareExtension
+      - package: SwiftASN1
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
+        PRODUCT_NAME: RecipeShare
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_OBJC_BRIDGING_HEADER: Torrent/RecipeShare-Bridging-Header.h
+        HEADER_SEARCH_PATHS: $(inherited) $(SRCROOT)/Torrent $(SRCROOT)/AppImporter $(SRCROOT)/Launcher $(SRCROOT)/Launcher/codesign $(SRCROOT)/Launcher/engine $(SRCROOT)/Launcher/engine/LiveContainer $(SRCROOT)/Launcher/engine/litehook/src $(SRCROOT)/Launcher/engine/litehook/include
+        LIBRARY_SEARCH_PATHS: $(inherited) $(SRCROOT)/Vendor/torrent/lib
+        OTHER_LDFLAGS: $(inherited) -ltorrent_all -lc++ -lz -framework SystemConfiguration -framework CoreFoundation
+        CLANG_CXX_LANGUAGE_STANDARD: c++17
+        CLANG_CXX_LIBRARY: libc++
+        CLANG_ENABLE_OBJC_ARC: YES
+        CLANG_ENABLE_MODULES: YES
+        SWIFT_OBJC_INTERFACE_HEADER_NAME: RecipeShare-Swift.h
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Multitool
+        UILaunchScreen: {}
+        NSPhotoLibraryUsageDescription: Shows the photos in your library so you can choose which ones to delete.
+        # Downloaded torrent files show up in the Files app under On My iPhone > Multitool > Torrents.
+        # Lets the App Importer's setup check see whether SideStore / AltStore are installed.
+        LSApplicationQueriesSchemes:
+          - sidestore
+          - altstore
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        # Lets .torrent files and magnet links be opened with this app ("Open in Multitool").
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: org.bittorrent.torrent
+            UTTypeDescription: BitTorrent file
+            UTTypeConformsTo:
+              - public.data
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - torrent
+              public.mime-type:
+                - application/x-bittorrent
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: BitTorrent file
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - org.bittorrent.torrent
+        CFBundleURLTypes:
+          - CFBundleURLName: Magnet link
+            CFBundleURLSchemes:
+              - magnet
+          # SideStore hands the signing certificate back through multitool://certificate
+          - CFBundleURLName: Multitool callback
+            CFBundleURLSchemes:
+              - multitool
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        BackendHost: $(BACKEND_HOST)
+        AppToken: $(APP_TOKEN)
+
+  ShareExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - ShareExtension
+      - Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).share
+        PRODUCT_NAME: ShareExtension
+    info:
+      path: ShareExtension/Info.plist
+      properties:
+        CFBundleDisplayName: Save Recipe
+        BackendHost: $(BACKEND_HOST)
+        AppToken: $(APP_TOKEN)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsWebPageWithMaxCount: 1
+              NSExtensionActivationSupportsMovieWithMaxCount: 1
+              NSExtensionActivationSupportsText: true

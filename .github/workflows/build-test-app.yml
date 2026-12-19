@@ -1,0 +1,38 @@
+name: Build launcher test app
+on:
+  workflow_dispatch:
+  # A brand-new workflow file can't be started by hand from a branch, so it also runs on pushes that touch it.
+  push:
+    branches: [paste-caption-fix]
+    paths: [ios/LauncherTest/**, .github/workflows/build-test-app.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Build
+        working-directory: ios/LauncherTest
+        run: |
+          xcodegen generate
+          xcodebuild -project LauncherTest.xcodeproj -scheme LauncherTest -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/LauncherTest.app Payload/
+          zip -qry -X LauncherTest.ipa Payload
+      - name: Publish the .ipa as a release file
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest-test-ipa --yes --cleanup-tag || true
+          gh release create latest-test-ipa ios/LauncherTest/LauncherTest.ipa \
+            --title "Launcher test app" \
+            --notes "Unsigned test app for the Multitool launcher." \
+            --target "$GITHUB_SHA" \
+            --prerelease

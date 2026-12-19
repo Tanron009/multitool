@@ -1,0 +1,73 @@
+name: Build unsigned IPA
+on: workflow_dispatch
+
+permissions:
+  contents: write # to publish the .ipa as a release file (a download that is not zipped)
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      # The torrent engine takes about ten minutes to compile, so it is kept between runs
+      # and only rebuilt when its script or source changes.
+      - name: Restore the compiled torrent engine
+        id: torrent-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ios/Vendor
+          key: torrent-engine-${{ hashFiles('ios/scripts/build-torrent-lib.sh', 'ios/Torrent/TorrentCore.cpp', 'ios/Torrent/TorrentCore.hpp', 'ios/Torrent/cmake/**') }}
+      # Optional. With these three secrets the app is built already pointing at your Worker, which is what
+      # makes "Save Recipe" in the share sheet work. Without them the build is generic and you enter
+      # your Worker and AI key in the app's Settings instead. Never put secrets in a public release.
+      - name: Write local config from secrets (if you set them)
+        working-directory: ios
+        env:
+          BACKEND_HOST: ${{ secrets.BACKEND_HOST }}
+          APP_TOKEN: ${{ secrets.APP_TOKEN }}
+          APP_BUNDLE_ID: ${{ secrets.APP_BUNDLE_ID }}
+        run: |
+          if [ -n "$BACKEND_HOST" ] && [ -n "$APP_TOKEN" ]; then
+            {
+              echo "BACKEND_HOST = $BACKEND_HOST"
+              echo "APP_TOKEN = $APP_TOKEN"
+              [ -n "$APP_BUNDLE_ID" ] && echo "APP_BUNDLE_ID = $APP_BUNDLE_ID"
+            } > Config.local.xcconfig
+            echo "BAKED_IN=true" >> "$GITHUB_ENV"
+          elif [ -n "$APP_BUNDLE_ID" ]; then
+            echo "APP_BUNDLE_ID = $APP_BUNDLE_ID" > Config.local.xcconfig
+          fi
+      - name: Build
+        working-directory: ios
+        run: bash build-ipa.sh
+      # Saved even when the app itself failed to compile, so the ten-minute engine build is not repeated.
+      - name: Keep the compiled torrent engine
+        if: always() && steps.torrent-cache.outputs.cache-hit != 'true' && hashFiles('ios/Vendor/torrent/lib/libtorrent_all.a') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: ios/Vendor
+          key: torrent-engine-${{ hashFiles('ios/scripts/build-torrent-lib.sh', 'ios/Torrent/TorrentCore.cpp', 'ios/Torrent/TorrentCore.hpp', 'ios/Torrent/cmake/**') }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RecipeShare-unsigned-ipa
+          path: ios/RecipeShare.ipa
+      # The raw .ipa as a release file, ready to download on a phone (an artifact is always a zip, which phones
+      # can't always open). A build that has your Worker address and token baked in is NOT published when the
+      # repository is public, because anyone could download it and read the token out of it.
+      - name: Publish the .ipa as a release file
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IS_PUBLIC: ${{ github.event.repository.private == false }}
+        run: |
+          if [ "${BAKED_IN:-false}" = "true" ] && [ "$IS_PUBLIC" = "true" ]; then
+            echo "This build contains your Worker token and this repository is public, so it is only kept as a private workflow artifact (Actions run page > Artifacts)."
+            exit 0
+          fi
+          gh release delete latest-ipa --yes --cleanup-tag || true
+          gh release create latest-ipa ios/RecipeShare.ipa \
+            --title "Latest IPA" \
+            --notes "Unsigned build of ${GITHUB_SHA::7}. Open it with SideStore, then add your Worker and AI key in Settings (Recipes tool)." \
+            --target "$GITHUB_SHA" \
+            --prerelease

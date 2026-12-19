@@ -1,0 +1,12 @@
+// Defaults. Don't put real values here: this file is public.
+// Create Config.local.xcconfig (git-ignored) next to this file; it overrides everything below.
+// See Config.local.example.xcconfig.
+//
+// NOTE: xcconfig treats a double slash as the start of a comment, so BACKEND_HOST must be the
+// bare host only (no https:// prefix). The app adds https:// itself.
+
+BACKEND_HOST = REPLACE_WITH_WORKER_HOST
+APP_TOKEN = REPLACE_WITH_APP_TOKEN
+APP_BUNDLE_ID = com.example.multitool
+
+#include? "Config.local.xcconfig"

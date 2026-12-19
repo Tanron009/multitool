@@ -1,0 +1,2 @@
+TestJITLess.m is compiled into a separate dylib by ios/build-ipa.sh and copied to App.app/Frameworks/TestJITLess.dylib.
+It is deliberately NOT part of the app target (its constructor must only run when the signing test loads it).
