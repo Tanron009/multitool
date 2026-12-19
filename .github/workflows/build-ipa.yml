@@ -1,5 +1,11 @@
 name: Build unsigned IPA
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Optional version tag to publish as its own release, e.g. v1.0 (the rolling latest-ipa release is always updated)"
+        type: string
+        default: ""
 
 permissions:
   contents: write # to publish the .ipa as a release file (a download that is not zipped)
@@ -60,10 +66,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           IS_PUBLIC: ${{ github.event.repository.private == false }}
+          VERSION: ${{ inputs.version }}
         run: |
           if [ "${BAKED_IN:-false}" = "true" ] && [ "$IS_PUBLIC" = "true" ]; then
             echo "This build contains your Worker token and this repository is public, so it is only kept as a private workflow artifact (Actions run page > Artifacts)."
             exit 0
+          fi
+          if [ -n "$VERSION" ]; then
+            gh release create "$VERSION" ios/RecipeShare.ipa \
+              --title "Multitool $VERSION" \
+              --notes "Unsigned build of ${GITHUB_SHA::7}. Open it with SideStore, then add your Worker address, token and Gemini key in Recipes > Settings (gear icon). Setup steps are in the README." \
+              --target "$GITHUB_SHA"
           fi
           gh release delete latest-ipa --yes --cleanup-tag || true
           gh release create latest-ipa ios/RecipeShare.ipa \
