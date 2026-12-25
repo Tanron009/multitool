@@ -19,6 +19,8 @@ final class TorrentStore: ObservableObject {
     @Published private(set) var items: [RSTorrentItem] = []
     @Published var showScreen = false
     @Published var message: String?
+    /// The id of the torrent that was added last (the Browser tool shows its progress).
+    @Published var lastAddedID: String?
 
     private let engine = RSTorrentEngine.shared
     private var timer: Timer?
@@ -89,7 +91,7 @@ final class TorrentStore: ObservableObject {
         }
         defer { try? FileManager.default.removeItem(at: copy) }
         do {
-            _ = try engine.addTorrentFile(atPath: copy.path)
+            lastAddedID = try engine.addTorrentFile(atPath: copy.path)
             Haptics.success()
         } catch {
             message = error.localizedDescription
@@ -102,7 +104,7 @@ final class TorrentStore: ObservableObject {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         startEngine()
         do {
-            _ = try engine.addMagnet(trimmed)
+            lastAddedID = try engine.addMagnet(trimmed)
             Haptics.success()
             refresh()
             return true

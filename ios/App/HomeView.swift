@@ -4,7 +4,7 @@ import SwiftUI
 // give it a title, caption, symbol and colors, and return its screen from `HomeView.screen(for:)`.
 
 enum Tool: String, CaseIterable, Identifiable {
-    case recipes, gallery, torrents, importer, videos
+    case recipes, gallery, torrents, importer, videos, browser
 
     var id: String { rawValue }
 
@@ -15,6 +15,7 @@ enum Tool: String, CaseIterable, Identifiable {
         case .torrents: return "Torrents"
         case .importer: return "App Importer"
         case .videos: return "Videos"
+        case .browser: return "Browser"
         }
     }
 
@@ -25,6 +26,7 @@ enum Tool: String, CaseIterable, Identifiable {
         case .torrents: return "Download .torrent files to your phone"
         case .importer: return "Import .ipa files and check what this phone supports"
         case .videos: return "Watch any video file, with subtitles and where you left off"
+        case .browser: return "Browse torrent sites with the popups and redirects blocked"
         }
     }
 
@@ -35,6 +37,7 @@ enum Tool: String, CaseIterable, Identifiable {
         case .torrents: return "arrow.down.circle.fill"
         case .importer: return "shippingbox.fill"
         case .videos: return "play.rectangle.fill"
+        case .browser: return "safari.fill"
         }
     }
 
@@ -46,6 +49,7 @@ enum Tool: String, CaseIterable, Identifiable {
         case .torrents: return Theme.dynamic(0x3E8E6F, 0x7BC4A0)
         case .importer: return Theme.dynamic(0x6B5BD6, 0xB28DFF)
         case .videos: return Theme.dynamic(0xC2365A, 0xFF6B8A)
+        case .browser: return Theme.dynamic(0xC77700, 0xFFB84D)
         }
     }
 
@@ -56,6 +60,7 @@ enum Tool: String, CaseIterable, Identifiable {
         case .torrents: return [Color(hex: 0x7BC4A0), Color(hex: 0x3E8E6F)]
         case .importer: return [Color(hex: 0xB28DFF), Color(hex: 0x6B5BD6)]
         case .videos: return [Color(hex: 0xFF8FA3), Color(hex: 0xD6456B)]
+        case .browser: return [Color(hex: 0xFFD27A), Color(hex: 0xD98200)]
         }
     }
 }
@@ -268,6 +273,7 @@ struct HomeView: View {
         case .torrents: TorrentsView().tint(tool.accent)
         case .importer: AppImporterView().tint(tool.accent)
         case .videos: VideosHomeView().tint(tool.accent)
+        case .browser: BrowserView().tint(tool.accent)
         }
     }
 

@@ -75,6 +75,10 @@ targets:
         CFBundleDisplayName: Multitool
         UILaunchScreen: {}
         NSPhotoLibraryUsageDescription: Shows the photos in your library so you can choose which ones to delete.
+        # The Browser tool opens ordinary websites, some of which are still plain http. This only applies to web pages
+        # shown in a web view, not to the app's own network requests.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoadsInWebContent: true
         # Downloaded torrent files show up in the Files app under On My iPhone > Multitool > Torrents.
         # Lets the App Importer's setup check see whether SideStore / AltStore are installed.
         LSApplicationQueriesSchemes:
