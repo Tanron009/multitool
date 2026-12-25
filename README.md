@@ -42,17 +42,24 @@ Don't add secrets for the app to this workflow in a public repo: files from a pu
 Recipes are saved on a small **Cloudflare Worker that you deploy yourself** (free Cloudflare account). The AI that reads the recipes is **your own Gemini API key**. Nothing is shared with anyone else, and the key is never stored in the app or in this repo.
 
 1. **Get a Gemini API key** from [Google AI Studio](https://aistudio.google.com/apikey).
-2. **Make a Cloudflare API token.** In the Cloudflare dashboard go to *My Profile → API Tokens → Create Token*, start from the **Edit Cloudflare Workers** template, and make sure it also has **Workers KV Storage: Edit**. Copy the token and also your **Account ID** (shown on the dashboard).
-3. **Add three repository secrets** in your own fork of this repo (this is the one step that needs a fork, because the **Deploy backend** workflow runs on your own copy) (*Settings → Secrets and variables → Actions*):
-   - `CLOUDFLARE_API_TOKEN`: the token from step 2
-   - `CLOUDFLARE_ACCOUNT_ID`: your account ID
-   - `APP_TOKEN`: any long random string you make up (letters and digits). It's the password between your phone and your Worker.
-4. Run the **Deploy backend** workflow with **first_time** ticked. It runs the tests, creates the storage, deploys the Worker and sets its token. Open the run's *Deploy* step: the log prints your Worker address (`something.workers.dev`). If it complains about a `workers.dev` subdomain, register one in the Cloudflare dashboard under *Workers & Pages* and run it again.
-5. In the app tap the **gear icon at the top right of the Multitool page** (where you pick a tool):
-   - **Your Worker:** paste the address and your `APP_TOKEN`, then *Save and check connection*.
-   - **AI key:** paste your Gemini key and tap *Save key*. The Worker asks Google whether the key works, then keeps it in your own Cloudflare storage.
+2. **Make a Cloudflare API token.** In the Cloudflare dashboard go to *My Profile → API Tokens → Create Token* and give it **Workers Scripts: Edit**, **Workers KV Storage: Edit** and **Account Settings: Read** (the *Edit Cloudflare Workers* template already has all three). The app's setup screen has a link that opens this page with them filled in. You don't need your Account ID; the app looks it up.
+3. In the app tap the **gear icon at the top right of the Multitool page** (where you pick a tool), then **Set up my Worker for me**. Paste the token and tap **Set up or update my Worker**. The app creates the Worker and its storage on your Cloudflare account, makes the access token itself and connects to it. No fork, no GitHub secrets and no computer needed.
+4. Back in Settings, **AI key:** paste your Gemini key and tap *Save key*. The Worker asks Google whether the key works, then keeps it in your own Cloudflare storage.
 
-To update the backend later, run **Deploy backend** again without `first_time`. Your token and recipes are untouched.
+To update the backend later (after you install a newer version of the app), open **Set up my Worker for me** again and tap the same button. It keeps your recipes, your access token and your saved key. *Make a new access token* is only for when you lost the old one.
+
+If your Cloudflare account has never used Workers, open *Workers & Pages* in the Cloudflare dashboard once first so it has a `workers.dev` name.
+
+<details>
+<summary>Prefer GitHub Actions? Deploy from your own fork instead</summary>
+
+1. Make the Cloudflare token as above and note your **Account ID** (shown on the dashboard).
+2. In your own fork add three repository secrets (*Settings → Secrets and variables → Actions*): `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `APP_TOKEN` (any long random string; it's the password between your phone and your Worker).
+3. Run the **Deploy backend** workflow with **first_time** ticked. It runs the tests, creates the storage, deploys the Worker and sets its token. The *Deploy* step's log prints your Worker address.
+4. In the app's Settings, under **Your Worker**, paste the address and your `APP_TOKEN`, then *Save and check connection*.
+
+Run **Deploy backend** again without `first_time` to update later.
+</details>
 
 **Costs:** Cloudflare's free plan and Gemini's free tier cover light personal use. Reading a whole video uses more of your Gemini quota than reading a caption. Check Google's and Cloudflare's current limits.
 
@@ -105,7 +112,7 @@ Known gaps: apps can't use their own keychain groups or app groups, app extensio
 ## Repository layout
 
 - `ios/` the iPhone app (SwiftUI, XcodeGen project in `project.yml`), `ios/ShareExtension`, `ios/Torrent`, `ios/Launcher`
-- `ios/App/Videos/` the video player, `ios/Decoder/` the FFmpeg decoder wrapper, `ios/App/Browser/` the browser and its ad-server lists
+- `ios/App/Videos/` the video player, `ios/Decoder/` the FFmpeg decoder wrapper, `ios/App/Browser/` the browser and its ad-server lists, `ios/App/BackendSetup/` the in-app Cloudflare Worker setup (build-ipa.sh copies `backend/src` into the app for it)
 - `backend/` the Cloudflare Worker (plain JavaScript, tests in `backend/test`)
 - `tools/` helper scripts (`build_blocklists.py` rebuilds the browser's ad-server lists, `personalize_ipa.py` adds private values to a blank IPA)
 - `.github/workflows/` builds and deploys

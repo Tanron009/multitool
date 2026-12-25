@@ -18,6 +18,21 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
+                    NavigationLink {
+                        BackendSetupView(onFinished: {
+                            host = Config.host ?? host
+                            token = Config.token ?? token
+                            connectionNote = nil
+                            Task { aiState = try? await APIClient.shared.aiKeyState() }
+                        })
+                    } label: {
+                        Label("Set up my Worker for me", systemImage: "cloud.fill")
+                    }
+                } footer: {
+                    Text("Creates the Worker and its storage on your free Cloudflare account from here, so you don't need GitHub or a computer. Or fill in an existing Worker below.")
+                }
+
+                Section {
                     TextField("my-worker.name.workers.dev", text: $host)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()

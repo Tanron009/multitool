@@ -1,5 +1,6 @@
 ios/Vendor/
 ios/.torrent-build/
+ios/App/BackendSetup/Worker/
 
 # Never commit private values or built apps
 values.env

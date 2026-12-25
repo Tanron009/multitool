@@ -21,6 +21,9 @@ bash scripts/build-torrent-lib.sh
 # Software decoders for the Videos tool (10-bit H.264, VP9, FLAC, Opus, ...). Built once, then reused.
 bash scripts/build-ffmpeg.sh
 
+# The Recipes backend goes inside the app, so Settings can deploy it to the person's own Cloudflare account.
+bash scripts/copy-worker.sh
+
 xcodegen generate
 
 rm -rf build Payload RecipeShare.ipa
