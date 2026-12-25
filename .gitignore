@@ -6,3 +6,5 @@ values.env
 *.env
 *.ipa
 personal/
+__pycache__/
+*.pyc
