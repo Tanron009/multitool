@@ -15,15 +15,27 @@ Everything is built from this repo by GitHub Actions, so you don't need a Mac.
 
 ## Get the app
 
-1. **Fork** this repo (or use it as a template) and open the **Actions** tab of your copy. Enable workflows if GitHub asks.
-2. Run **Build blank unsigned IPA**. The first run takes the longest because it compiles the torrent engine and the video decoders; later runs reuse them from the cache. On a public repo, GitHub's standard Mac runners are free.
-3. When it's done, open the **Releases** page of your copy, download `RecipeShare.ipa` (the file keeps the app's internal name), and open it with **SideStore** on your iPhone.
+You don't need to fork anything or have a Mac.
+
+1. On this repo's **Releases** page, open the **latest-ipa** release and download `RecipeShare.ipa` (the file keeps the app's internal name).
+2. Open it with **SideStore** on your iPhone.
+3. Tools that need your own accounts (Recipes) ask for them inside the app. Tap the **gear icon at the top right of the Multitool page** and enter your values there (see the next section). Videos, Browser, Torrents and Gallery cleaner need no setup, and App Importer has its own (see below).
 
 With a free Apple ID, SideStore has to refresh the app every 7 days. See SideStore's own docs for that.
 
-**The build is always blank.** It contains no Worker address, no token and no personal app ID, so it's safe to build and publish from a public repo. You enter your own values inside the app (next section). Don't add secrets for the app to this workflow in a public repo: files from a public build can be downloaded by other people.
+**The published IPA is always blank.** It contains no Worker address, no token and no personal app ID, so nobody's private values are in it.
 
 **Updating the app:** install the new IPA over the old one in SideStore. Don't delete the app first, because that removes your videos, watch progress and settings. Only the app's bundle ID decides whether it's "the same app", so keep it unchanged.
+
+### Build it yourself (optional)
+
+Only needed if you want to change the code or have your own copy of the build:
+
+1. **Fork** this repo and open the **Actions** tab of your copy. Enable workflows if GitHub asks.
+2. Run **Build blank unsigned IPA**. The first run takes the longest because it compiles the torrent engine and the video decoders; later runs reuse them from the cache. On a public repo, GitHub's standard Mac runners are free.
+3. Download `RecipeShare.ipa` from your copy's **Releases** page.
+
+Don't add secrets for the app to this workflow in a public repo: files from a public build can be downloaded by other people.
 
 ## Set up Recipes with your own AI key
 
@@ -31,7 +43,7 @@ Recipes are saved on a small **Cloudflare Worker that you deploy yourself** (fre
 
 1. **Get a Gemini API key** from [Google AI Studio](https://aistudio.google.com/apikey).
 2. **Make a Cloudflare API token.** In the Cloudflare dashboard go to *My Profile → API Tokens → Create Token*, start from the **Edit Cloudflare Workers** template, and make sure it also has **Workers KV Storage: Edit**. Copy the token and also your **Account ID** (shown on the dashboard).
-3. **Add three repository secrets** in your fork (*Settings → Secrets and variables → Actions*):
+3. **Add three repository secrets** in your own fork of this repo (this is the one step that needs a fork, because the **Deploy backend** workflow runs on your own copy) (*Settings → Secrets and variables → Actions*):
    - `CLOUDFLARE_API_TOKEN`: the token from step 2
    - `CLOUDFLARE_ACCOUNT_ID`: your account ID
    - `APP_TOKEN`: any long random string you make up (letters and digits). It's the password between your phone and your Worker.
