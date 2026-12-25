@@ -8,16 +8,22 @@ A small iPhone app with a few handy tools, built to be sideloaded with [SideStor
 | **Gallery cleaner** | Swipe through your photos and delete the ones you don't want. |
 | **Torrents** | Download `.torrent` files and magnet links to the Files app (libtorrent). |
 | **App Importer** | Import `.ipa` files and run them inside Multitool (a port of the idea behind [LiveContainer](https://github.com/LiveContainer/LiveContainer)). |
+| **Videos** | A video player with a streaming-service look. Plays MP4, MOV, MKV and WebM (H.264, H.265, VP9, AV1 and MPEG-4 video) with subtitles, remembers where you stopped, and groups your files into categories and series. |
+| **Browser** | A browser with its own interface, tabs and starred sites, and a built-in blocker for ad popups and redirects. Made for downloading torrents: it asks before it adds a torrent and shows its progress at the top. |
 
 Everything is built from this repo by GitHub Actions, so you don't need a Mac.
 
 ## Get the app
 
 1. **Fork** this repo (or use it as a template) and open the **Actions** tab of your copy. Enable workflows if GitHub asks.
-2. Run **Build unsigned IPA**. The first run takes about 15 minutes because it compiles the torrent engine; later runs are much faster.
+2. Run **Build blank unsigned IPA**. The first run takes the longest because it compiles the torrent engine and the video decoders; later runs reuse them from the cache. On a public repo, GitHub's standard Mac runners are free.
 3. When it's done, open the **Releases** page of your copy, download `RecipeShare.ipa` (the file keeps the app's internal name), and open it with **SideStore** on your iPhone.
 
 With a free Apple ID, SideStore has to refresh the app every 7 days. See SideStore's own docs for that.
+
+**The build is always blank.** It contains no Worker address, no token and no personal app ID, so it's safe to build and publish from a public repo. You enter your own values inside the app (next section). Don't add secrets for the app to this workflow in a public repo: files from a public build can be downloaded by other people.
+
+**Updating the app:** install the new IPA over the old one in SideStore. Don't delete the app first, because that removes your videos, watch progress and settings. Only the app's bundle ID decides whether it's "the same app", so keep it unchanged.
 
 ## Set up Recipes with your own AI key
 
@@ -30,7 +36,7 @@ Recipes are saved on a small **Cloudflare Worker that you deploy yourself** (fre
    - `CLOUDFLARE_ACCOUNT_ID`: your account ID
    - `APP_TOKEN`: any long random string you make up (letters and digits). It's the password between your phone and your Worker.
 4. Run the **Deploy backend** workflow with **first_time** ticked. It runs the tests, creates the storage, deploys the Worker and sets its token. Open the run's *Deploy* step: the log prints your Worker address (`something.workers.dev`). If it complains about a `workers.dev` subdomain, register one in the Cloudflare dashboard under *Workers & Pages* and run it again.
-5. In the app open **Recipes → gear icon (Settings)**:
+5. In the app tap the **gear icon at the top right of the Multitool page** (where you pick a tool):
    - **Your Worker:** paste the address and your `APP_TOKEN`, then *Save and check connection*.
    - **AI key:** paste your Gemini key and tap *Save key*. The Worker asks Google whether the key works, then keeps it in your own Cloudflare storage.
 
@@ -40,7 +46,7 @@ To update the backend later, run **Deploy backend** again without `first_time`. 
 
 ### Optional: share sheet ("Save Recipe")
 
-The share-sheet entry runs as a separate process that can't see the in-app Settings, so it needs your Worker address and token **built into** the app. Add two more secrets (`BACKEND_HOST`: the address without `https://`, and `APP_TOKEN`: the same token) and run **Build unsigned IPA** again. Because that build contains your token, **the workflow will not publish it to a public Releases page**. Download it from the run's *Artifacts* instead, or make your fork private. Your AI key is still added in the app, never built in.
+The share-sheet entry runs as a separate process that can't see the in-app Settings, so it needs your Worker address and token **built into** the app (in the `Info.plist` of the app and of its share extension). The public build can't contain them, so for the share sheet use the local build below with `Config.local.xcconfig`. Your AI key is still added in the app, never built in.
 
 More about what the Recipes tool reads, unit conversion and limits: [docs/recipes.md](docs/recipes.md).
 
@@ -52,9 +58,30 @@ cd ios
 ./build-ipa.sh                    # -> ios/RecipeShare.ipa (unsigned)
 ```
 
+The script also builds the video decoders (`scripts/build-ffmpeg.sh`: FFmpeg and dav1d). That step needs Meson, Ninja and pkg-config and installs them if they're missing.
+
 Optional: copy `Config.local.example.xcconfig` to `Config.local.xcconfig` to bake in your Worker address and token (for the share sheet).
 
 Backend tests: `cd backend && npm install && npm test`.
+
+## Using Videos
+
+Open **Videos** and add files from the Files app, or send them from **Torrents** (below). Everything is stored in the app's own Videos folder.
+
+- **Library:** a category is a folder, and a series is a folder inside it. Long-press a series or an episode for its menu, which includes the cover options.
+- **Playing:** the iPhone's own decoders are used where they can, and the app's built-in software decoders cover the rest (10-bit H.264, VP9, AV1, MPEG-4, and FLAC, Opus, Vorbis and DTS audio). Subtitles are supported.
+- **Where you stopped:** the app saves your position per episode, and the banner on the first screen offers "Continue" for the one you were watching.
+- **Covers:** the app uses a cover image from the file if there is one, otherwise it tries to find one online by title (AniList, TVMaze, iTunes), and you can set your own.
+- **From Torrents:** a finished torrent has an **Add to Videos** button. Pick a category (or type a new one) for each folder with videos in it, then press **Move**. The files are moved, not copied, and the torrent is removed from the list.
+
+## Using Browser
+
+- **Tabs and address bar:** type a website or a search (DuckDuckGo or Google, your choice in the shield sheet). Web pages are drawn by Apple's WebKit; the interface around them is the app's own.
+- **Blocker:** requests to known ad servers are blocked before they load, popups only open right after you tap a real link or button, and a redirect to another website only goes through right after you asked for something (a tap, or a page you opened yourself). Every block shows a message with an **Allow** button, and the shield button turns the blocker off for one site. If a page breaks, switch it off there.
+- **Torrents:** a `.torrent` link or a `magnet:` link is never blocked. The app asks "Download this torrent?", and on yes a progress banner slides in from the top. Swipe it up to hide it; the torrent keeps downloading in **Torrents**. Other file downloads aren't supported in the browser.
+- **Starred sites:** the star at the bottom saves the page. Starred sites show on the start page and in the grid button, and are kept across updates.
+
+The blocker is a best effort, not a guarantee. It can miss ads from servers that aren't on the list, and the rules about popups and redirects are heuristics that can be wrong on some sites.
 
 ## Using App Importer
 
@@ -66,12 +93,16 @@ Known gaps: apps can't use their own keychain groups or app groups, app extensio
 ## Repository layout
 
 - `ios/` the iPhone app (SwiftUI, XcodeGen project in `project.yml`), `ios/ShareExtension`, `ios/Torrent`, `ios/Launcher`
+- `ios/App/Videos/` the video player, `ios/Decoder/` the FFmpeg decoder wrapper, `ios/App/Browser/` the browser and its ad-server lists
 - `backend/` the Cloudflare Worker (plain JavaScript, tests in `backend/test`)
+- `tools/` helper scripts (`build_blocklists.py` rebuilds the browser's ad-server lists, `personalize_ipa.py` adds private values to a blank IPA)
 - `.github/workflows/` builds and deploys
 - `docs/` extra notes
 
 ## License
 
-[GNU AGPL-3.0](LICENSE). The App Importer includes code derived from [LiveContainer](https://github.com/LiveContainer/LiveContainer) (AGPL-3.0), so the whole app is released under the same license; see `ios/Launcher/NOTICE.md`. libtorrent and OpenSSL are downloaded and built by `ios/scripts/build-torrent-lib.sh` under their own licenses.
+[GNU AGPL-3.0](LICENSE). The App Importer includes code derived from [LiveContainer](https://github.com/LiveContainer/LiveContainer) (AGPL-3.0), so the whole app is released under the same license; see `ios/Launcher/NOTICE.md`. libtorrent and OpenSSL are downloaded and built by `ios/scripts/build-torrent-lib.sh` under their own licenses. FFmpeg (decoders only, LGPL) and dav1d (BSD 2-Clause) are downloaded and built by `ios/scripts/build-ffmpeg.sh` under their own licenses.
+
+The Browser's ad-server lists in `ios/App/Browser/Blocklists` are the domain names from [EasyList](https://easylist.to) (ad-server lists, including the adult ones), which is dual licensed under the GPL v3 or later and Creative Commons Attribution-ShareAlike 3.0 or later. Credit: The EasyList authors (https://easylist.to/). `tools/build_blocklists.py` rebuilds them.
 
 You are responsible for what you download and run with the torrent and importer tools.
