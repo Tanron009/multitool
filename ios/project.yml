@@ -63,7 +63,7 @@ targets:
         SWIFT_OBJC_BRIDGING_HEADER: Torrent/RecipeShare-Bridging-Header.h
         HEADER_SEARCH_PATHS: $(inherited) $(SRCROOT)/Decoder $(SRCROOT)/Vendor/ffmpeg/include $(SRCROOT)/Torrent $(SRCROOT)/AppImporter $(SRCROOT)/Launcher $(SRCROOT)/Launcher/codesign $(SRCROOT)/Launcher/engine $(SRCROOT)/Launcher/engine/LiveContainer $(SRCROOT)/Launcher/engine/litehook/src $(SRCROOT)/Launcher/engine/litehook/include
         LIBRARY_SEARCH_PATHS: $(inherited) $(SRCROOT)/Vendor/torrent/lib $(SRCROOT)/Vendor/ffmpeg/lib
-        OTHER_LDFLAGS: $(inherited) -lavcodec -lavutil -ltorrent_all -lc++ -lz -framework SystemConfiguration -framework CoreFoundation
+        OTHER_LDFLAGS: $(inherited) -lavcodec -lavutil -ldav1d -ltorrent_all -lc++ -lz -framework SystemConfiguration -framework CoreFoundation
         CLANG_CXX_LANGUAGE_STANDARD: c++17
         CLANG_CXX_LIBRARY: libc++
         CLANG_ENABLE_OBJC_ARC: YES

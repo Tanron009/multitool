@@ -311,6 +311,7 @@ final class MKVDemuxer {
         case "A_OPUS": return "opus"
         case "A_VORBIS": return "vorbis"
         case "V_VP9": return "vp9"
+        case "V_AV1": return "av1"
         case "V_VP8": return "vp8"
         case "V_MPEG4/ISO/ASP", "V_MPEG4/ISO/SP", "V_MPEG4/ISO/AP": return "mpeg4"
         case "S_TEXT/UTF8": return "srt"

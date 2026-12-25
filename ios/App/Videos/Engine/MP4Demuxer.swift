@@ -285,8 +285,9 @@ enum MP4Demuxer {
             for child in children(s, (e + 86)..<entryEnd) {
                 if child.type == "avcC" { track.codec = "avc"; track.codecPrivate = s.bytes(child.payload.lowerBound, child.payload.count) }
                 if child.type == "hvcC" { track.codec = "hevc"; track.codecPrivate = s.bytes(child.payload.lowerBound, child.payload.count) }
+                if child.type == "av1C" { track.codec = "av1"; track.codecPrivate = s.bytes(child.payload.lowerBound, child.payload.count) }
             }
-            if track.codec.isEmpty { track.codec = format }
+            if track.codec.isEmpty { track.codec = format == "vp09" ? "vp9" : (format == "av01" ? "av1" : format) }
         case .audio:
             let version = s.u16(e + 16)
             track.channels = s.u16(e + 24)

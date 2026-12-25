@@ -130,6 +130,8 @@ final class TorrentStore: ObservableObject {
     func pause(_ item: RSTorrentItem) { engine.pauseTorrent(item.torrentID); refresh() }
     func resume(_ item: RSTorrentItem) { engine.resumeTorrent(item.torrentID); refresh() }
     func remove(_ item: RSTorrentItem, deleteFiles: Bool) { engine.removeTorrent(item.torrentID, deleteFiles: deleteFiles); refresh() }
+    /// Takes a torrent off the list but keeps its files, so they can be moved somewhere else (the Videos tool does this).
+    func release(torrentID: String) { engine.removeTorrent(torrentID, deleteFiles: false); refresh() }
 
     // MARK: App lifecycle
 
@@ -163,6 +165,7 @@ struct TorrentsView: View {
     @State private var picking = false
     @State private var pastingMagnet = false
     @State private var confirmRemove: RSTorrentItem?
+    @State private var addToVideos: RSTorrentItem?
 
     private static let torrentTypes: [UTType] = [UTType("org.bittorrent.torrent"), UTType(filenameExtension: "torrent"), UTType.data].compactMap { $0 }
 
@@ -178,7 +181,8 @@ struct TorrentsView: View {
                         ForEach(store.items) { item in
                             TorrentRow(item: item,
                                        onToggle: { item.paused ? store.resume(item) : store.pause(item) },
-                                       onRemove: { confirmRemove = item })
+                                       onRemove: { confirmRemove = item },
+                                       onAddToVideos: { addToVideos = item })
                         }
                         Text("Downloads only run while this app is open on screen. The screen stays awake while something is downloading.")
                             .font(.footnote)
@@ -194,6 +198,7 @@ struct TorrentsView: View {
             if case .success(let urls) = result { urls.forEach { store.addTorrentFile($0) } }
         }
         .sheet(isPresented: $pastingMagnet) { MagnetSheet() }
+        .sheet(item: $addToVideos) { item in TorrentToVideosSheet(item: item) }
         .confirmationDialog("Remove this torrent?", isPresented: Binding(get: { confirmRemove != nil }, set: { if !$0 { confirmRemove = nil } }), titleVisibility: .visible) {
             if let item = confirmRemove {
                 Button("Remove from list, keep the files") { store.remove(item, deleteFiles: false) }
@@ -280,6 +285,7 @@ private struct TorrentRow: View {
     let item: RSTorrentItem
     let onToggle: () -> Void
     let onRemove: () -> Void
+    let onAddToVideos: () -> Void
 
     private var running: Bool { !item.paused && !item.finished }
 
@@ -306,8 +312,16 @@ private struct TorrentRow: View {
                 }
                 Spacer()
                 if item.finished {
+                    Button(action: onAddToVideos) {
+                        Label("Add to Videos", systemImage: "play.rectangle.on.rectangle").font(.system(size: 14, weight: .semibold))
+                            .padding(.horizontal, 12).padding(.vertical, 8)
+                            .foregroundStyle(Theme.accent)
+                            .background(Theme.accent.opacity(0.14), in: Capsule())
+                    }
+                    .buttonStyle(PressableStyle())
                     Button { openInFiles() } label: {
-                        Label("Show in Files", systemImage: "folder").font(.system(size: 14, weight: .semibold))
+                        Image(systemName: "folder").font(.system(size: 14, weight: .semibold))
+                            .accessibilityLabel("Show in Files")
                             .padding(.horizontal, 12).padding(.vertical, 8)
                             .foregroundStyle(Theme.sage)
                             .background(Theme.sage.opacity(0.14), in: Capsule())

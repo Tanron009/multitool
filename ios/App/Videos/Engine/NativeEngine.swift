@@ -41,7 +41,7 @@ enum Codecs {
     static let supportedAudio: Set<String> = ["aac", "ac3", "eac3", "mp3"]
     /// Audio decoded in software (FFmpeg): our codec name -> FFmpeg decoder name.
     static let softwareAudio: [String: String] = ["flac": "flac", "opus": "opus", "vorbis": "vorbis", "dts": "dca"]
-    static let softwareVideo: [String: String] = ["avc": "h264", "hevc": "hevc", "vp9": "vp9", "vp8": "vp8", "mpeg4": "mpeg4"]
+    static let softwareVideo: [String: String] = ["avc": "h264", "hevc": "hevc", "vp9": "vp9", "vp8": "vp8", "mpeg4": "mpeg4", "av1": "libdav1d"]
 
     /// What FFmpeg wants as "extra data" for an audio track.
     static func softwareAudioExtradata(_ track: MediaTrack) -> Data {
@@ -864,7 +864,7 @@ final class NativeEngine: ObservableObject {
             $0.kind == .video && Codecs.softwareVideo[$0.codec] != nil && !$0.encoded && !$0.samples.isEmpty
         }) else {
             let raw = file.tracks.first(where: { $0.kind == .video })?.rawCodec ?? ""
-            fail("This video's format\(raw.isEmpty ? "" : " (\(raw))") isn't supported. Multitool plays H.264, H.265, VP9 and MPEG-4 video in MP4, MOV, MKV and WebM files.")
+            fail("This video's format\(raw.isEmpty ? "" : " (\(raw))") isn't supported. Multitool plays H.264, H.265, VP9, AV1 and MPEG-4 video in MP4, MOV, MKV and WebM files.")
             return
         }
         currentFile = file

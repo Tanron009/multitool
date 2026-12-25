@@ -12,6 +12,11 @@ struct SWDecoder {
     AVPacket *pkt;
     AVFrame *frame;
     int isAudio;
+    // AV1: the sequence header from the file's av1C box. It is put in front of the first packet after opening or seeking,
+    // so decoding can start even when the blocks themselves don't repeat it. A repeated identical header is harmless.
+    uint8_t *prefix;
+    int prefixSize;
+    int prefixPending;
 };
 
 void sw_close(SWDecoder *d) {
@@ -19,6 +24,7 @@ void sw_close(SWDecoder *d) {
     if (d->ctx) avcodec_free_context(&d->ctx);
     if (d->pkt) av_packet_free(&d->pkt);
     if (d->frame) av_frame_free(&d->frame);
+    free(d->prefix);
     free(d);
 }
 
@@ -39,6 +45,14 @@ SWDecoder *sw_open(const char *name, const uint8_t *extra, int extraSize, int ch
         memcpy(d->ctx->extradata, extra, extraSize);
         d->ctx->extradata_size = extraSize;
     }
+    if (strcmp(name, "libdav1d") == 0 && extra && extraSize > 4 && (extra[0] & 0x80)) {
+        d->prefix = malloc(extraSize - 4);
+        if (d->prefix) {
+            memcpy(d->prefix, extra + 4, extraSize - 4);
+            d->prefixSize = extraSize - 4;
+            d->prefixPending = 1;
+        }
+    }
     if (d->isAudio) {
         if (sampleRate > 0) d->ctx->sample_rate = sampleRate;
         if (channels > 0) av_channel_layout_default(&d->ctx->ch_layout, channels);
@@ -52,6 +66,7 @@ SWDecoder *sw_open(const char *name, const uint8_t *extra, int extraSize, int ch
 
 void sw_flush(SWDecoder *d) {
     if (d && d->ctx) avcodec_flush_buffers(d->ctx);
+    if (d && d->prefixSize > 0) d->prefixPending = 1;
 }
 
 int sw_send(SWDecoder *d, const uint8_t *data, int size, int64_t ptsUs, int64_t dtsUs) {
@@ -61,11 +76,14 @@ int sw_send(SWDecoder *d, const uint8_t *data, int size, int64_t ptsUs, int64_t 
         r = avcodec_send_packet(d->ctx, NULL);
     } else {
         av_packet_unref(d->pkt);
-        if (av_new_packet(d->pkt, size) < 0) return -1;
-        memcpy(d->pkt->data, data, size);
+        int head = (d->prefixPending && d->prefixSize > 0) ? d->prefixSize : 0;
+        if (av_new_packet(d->pkt, size + head) < 0) return -1;
+        if (head) memcpy(d->pkt->data, d->prefix, head);
+        memcpy(d->pkt->data + head, data, size);
         d->pkt->pts = ptsUs;
         d->pkt->dts = dtsUs;
         r = avcodec_send_packet(d->ctx, d->pkt);
+        if (r == 0) d->prefixPending = 0;
         av_packet_unref(d->pkt);
     }
     if (r == 0) return 0;
