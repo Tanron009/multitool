@@ -37,6 +37,8 @@ targets:
           - TorrentBridge.mm
           - TorrentCore.hpp
           - RecipeShare-Bridging-Header.h
+      # Software decoders (FFmpeg, decoders only) for what the iPhone can't decode itself. scripts/build-ffmpeg.sh builds the library.
+      - path: Decoder
       # App Importer helpers (unzip, Mach-O check, entitlements). Plain C++, tested on a computer: AppImporter/tests/run.sh
       - path: AppImporter
         includes:
@@ -59,9 +61,9 @@ targets:
         PRODUCT_NAME: RecipeShare
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_OBJC_BRIDGING_HEADER: Torrent/RecipeShare-Bridging-Header.h
-        HEADER_SEARCH_PATHS: $(inherited) $(SRCROOT)/Torrent $(SRCROOT)/AppImporter $(SRCROOT)/Launcher $(SRCROOT)/Launcher/codesign $(SRCROOT)/Launcher/engine $(SRCROOT)/Launcher/engine/LiveContainer $(SRCROOT)/Launcher/engine/litehook/src $(SRCROOT)/Launcher/engine/litehook/include
-        LIBRARY_SEARCH_PATHS: $(inherited) $(SRCROOT)/Vendor/torrent/lib
-        OTHER_LDFLAGS: $(inherited) -ltorrent_all -lc++ -lz -framework SystemConfiguration -framework CoreFoundation
+        HEADER_SEARCH_PATHS: $(inherited) $(SRCROOT)/Decoder $(SRCROOT)/Vendor/ffmpeg/include $(SRCROOT)/Torrent $(SRCROOT)/AppImporter $(SRCROOT)/Launcher $(SRCROOT)/Launcher/codesign $(SRCROOT)/Launcher/engine $(SRCROOT)/Launcher/engine/LiveContainer $(SRCROOT)/Launcher/engine/litehook/src $(SRCROOT)/Launcher/engine/litehook/include
+        LIBRARY_SEARCH_PATHS: $(inherited) $(SRCROOT)/Vendor/torrent/lib $(SRCROOT)/Vendor/ffmpeg/lib
+        OTHER_LDFLAGS: $(inherited) -lavcodec -lavutil -ltorrent_all -lc++ -lz -framework SystemConfiguration -framework CoreFoundation
         CLANG_CXX_LANGUAGE_STANDARD: c++17
         CLANG_CXX_LIBRARY: libc++
         CLANG_ENABLE_OBJC_ARC: YES
@@ -92,6 +94,12 @@ targets:
               public.mime-type:
                 - application/x-bittorrent
         CFBundleDocumentTypes:
+          # Lets a folder be shared to Multitool from the Files app (then moved into Videos).
+          - CFBundleTypeName: Folder
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - public.folder
           - CFBundleTypeName: BitTorrent file
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
@@ -105,8 +113,11 @@ targets:
           - CFBundleURLName: Multitool callback
             CFBundleURLSchemes:
               - multitool
+        # Portrait everywhere except the video player, which turns the phone sideways (see OrientationManager.swift).
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         BackendHost: $(BACKEND_HOST)
         AppToken: $(APP_TOKEN)
 

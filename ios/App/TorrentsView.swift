@@ -367,7 +367,7 @@ private struct ProgressBar: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(Theme.inkSoft.opacity(0.18))
                 Capsule()
-                    .fill(finished ? AnyShapeStyle(Theme.sage) : AnyShapeStyle(LinearGradient(colors: [Theme.accent, Theme.saffron], startPoint: .leading, endPoint: .trailing)))
+                    .fill(finished ? AnyShapeStyle(Theme.sage) : AnyShapeStyle(LinearGradient(colors: [Theme.accent, Theme.accent.opacity(0.7)], startPoint: .leading, endPoint: .trailing)))
                     .frame(width: max(geo.size.width * CGFloat(min(max(value, 0), 1)), value > 0 ? 8 : 0))
                     .animation(.easeOut(duration: 0.4), value: value)
             }

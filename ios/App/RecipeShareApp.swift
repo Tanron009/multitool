@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct RecipeShareApp: App {
+    // Lets the video player turn the screen sideways while the rest of the app stays in portrait.
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -14,6 +16,8 @@ struct RecipeShareApp: App {
                 // A .torrent file or magnet link opened with this app (from Files, Safari, ...).
                 .onOpenURL { url in
                     Task { @MainActor in
+                        // A folder shared from the Files app goes to the Videos tool.
+                        if VideoImportCenter.shared.handleIncoming(url) { return }
                         // multitool://certificate?... comes back from SideStore; anything else is a torrent or magnet link.
                         if !CertificateStore.shared.handleCallback(url) { TorrentStore.shared.handleOpen(url) }
                     }

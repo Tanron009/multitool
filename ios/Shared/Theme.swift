@@ -26,7 +26,11 @@ enum Theme {
 
     static let background = dynamic(0xFBF6EE, 0x14110F)
     static let card = dynamic(0xFFFFFF, 0x211D1A)
-    static let accent = dynamic(0xE8553D, 0xFF7A5C)
+    /// The app's own orange, used on the home screen and in Recipes.
+    static let defaultAccent = dynamic(0xE8553D, 0xFF7A5C)
+    /// Set while a tool is open so everything in it (`Theme.accent`) uses that tool's color. nil = the default orange.
+    static var accentOverride: Color?
+    static var accent: Color { accentOverride ?? defaultAccent }
     static let saffron = Color(hex: 0xF4B942)
     static let sage = dynamic(0x5E8B6A, 0x8DB596)
     static let ink = dynamic(0x2A211B, 0xF5EEE6)

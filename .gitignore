@@ -1,2 +1,8 @@
 ios/Vendor/
 ios/.torrent-build/
+
+# Never commit private values or built apps
+values.env
+*.env
+*.ipa
+personal/

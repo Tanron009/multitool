@@ -18,6 +18,9 @@ fi
 command -v cmake >/dev/null || { echo "Install cmake first:  brew install cmake"; exit 1; }
 bash scripts/build-torrent-lib.sh
 
+# Software decoders for the Videos tool (10-bit H.264, VP9, FLAC, Opus, ...). Built once, then reused.
+bash scripts/build-ffmpeg.sh
+
 xcodegen generate
 
 rm -rf build Payload RecipeShare.ipa

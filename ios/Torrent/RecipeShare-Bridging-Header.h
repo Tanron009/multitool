@@ -3,3 +3,4 @@
 #import "CodeSigner.h"
 #import "LCMachOUtils.h"
 #import "RSLauncher.h"
+#import "SWDecoder.h"
